@@ -1,0 +1,57 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  renders:
+    name: Render plots and screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          python-version: "3.14"
+      - name: Install package and dependencies
+        run: uv sync --group cicd
+      - name: Render the static plots and build the interactive pages
+        # As the screenshot workflow does: pytest-mpl writes every figure instead of comparing it.
+        env:
+          CI: "true"
+        run: uv run pytest datamapplot/tests --mpl --mpl-generate-path="$RUNNER_TEMP/visualci/static" -m "static or interactive"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Install Playwright
+        working-directory: datamapplot/interactive_tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+      - name: Take the Playwright screenshots
+        # --update-snapshots writes every screenshot, so VisualCI gets them all, changed or not.
+        working-directory: datamapplot/interactive_tests
+        env:
+          CI: "true"
+        run: |
+          find tests -mindepth 2 -name '*-linux.png' -delete
+          npx playwright test --update-snapshots --project=chromium --project=webkit --project=mobile-chrome --project=mobile-safari
+      - name: Collect the screenshots
+        run: |
+          for f in datamapplot/interactive_tests/tests/*-snapshots/*-linux.png; do
+            spec=$(basename "$(dirname "$f")" .spec.ts-snapshots)
+            mkdir -p "$RUNNER_TEMP/visualci/$spec"
+            cp "$f" "$RUNNER_TEMP/visualci/$spec/$(basename "$f" -linux.png).png"
+          done
+          find "$RUNNER_TEMP/visualci" -name '*.png' | wc -l
+      - uses: DocSpring/visualci/clients/github-action@v0.2.44
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: ${{ runner.temp }}/visualci
