@@ -115,9 +115,8 @@
     cursor: pointer;
   }
   {%- endif %}
-  /* :where keeps these defaults below any widget's own input styles. */
-  :where(input:not([type]), input[type="search"], input[type="text"],
-         input[type="number"], input[type="password"], textarea, select) {
+  input:not([type]), input[type="search"], input[type="text"], input[type="number"],
+  textarea, select {
     margin: 2px;
     padding: 4px;
     border-radius: var(--dmp-control-radius);
@@ -128,11 +127,11 @@
     outline: none;
     box-sizing: border-box;
   }
-  :where(input:not([type]), input[type="search"], input[type="text"],
-         input[type="number"], input[type="password"], textarea, select):focus {
+  input:not([type]):focus, input[type="search"]:focus, input[type="text"]:focus,
+  input[type="number"]:focus, textarea:focus, select:focus {
     border: var(--dmp-input-focus-border);
   }
-  :where(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  input[type="checkbox"], input[type="radio"], input[type="range"] {
     accent-color: var(--dmp-accent-color);
   }
   {%- if logo and not use_widget_system %}
